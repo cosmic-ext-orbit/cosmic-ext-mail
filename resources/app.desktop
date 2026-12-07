@@ -9,4 +9,4 @@ StartupNotify=true
 StartupWMClass=dev.edfloreshz.Mail
 Categories=Network;Email;
 Keywords=COSMIC
-MimeType=
+MimeType=x-scheme-handler/mailto;
