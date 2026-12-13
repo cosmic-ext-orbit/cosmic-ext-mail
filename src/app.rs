@@ -11,7 +11,7 @@ use crate::features::{
 };
 use crate::fl;
 use cosmic::Application;
-use cosmic::app::{Task, context_drawer};
+use cosmic::app::Task;
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::{Length, Subscription, window};
 use cosmic::prelude::*;
@@ -33,6 +33,17 @@ pub enum ContextPage {
     Accounts,
     About,
     Shortcuts,
+}
+
+impl ContextPage {
+    fn title(&self) -> String {
+        match self {
+            ContextPage::Settings => fl!("settings"),
+            ContextPage::Accounts => fl!("accounts"),
+            ContextPage::About => fl!("about"),
+            ContextPage::Shortcuts => fl!("keyboard-shortcuts"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -251,33 +262,21 @@ impl cosmic::Application for AppModel {
         vec![self.composer.new_message_button().map(Message::Composer)]
     }
 
-    fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-        let mut drawer = match self.context_page {
-            ContextPage::Settings => {
-                context_drawer::context_drawer(self.settings(), Message::CloseContext)
-                    .title(fl!("settings"))
+    fn context_drawer(&self) -> widget::ContextDrawer<'_, Message> {
+        let content = match self.context_page {
+            ContextPage::Settings => self.settings(),
+            ContextPage::Accounts => accounts::view(&self.accounts).map(Message::Accounts),
+            ContextPage::Shortcuts => shortcuts::view(),
+            ContextPage::About => {
+                widget::about(&self.about, |url| Message::LaunchUrl(url.to_owned()))
             }
-            ContextPage::Accounts => context_drawer::context_drawer(
-                accounts::view(&self.accounts).map(Message::Accounts),
-                Message::CloseContext,
-            )
-            .title(fl!("accounts")),
-            ContextPage::Shortcuts => {
-                context_drawer::context_drawer(shortcuts::view(), Message::CloseContext)
-                    .title(fl!("keyboard-shortcuts"))
-            }
-            ContextPage::About => context_drawer::about(
-                &self.about,
-                |url| Message::LaunchUrl(url.to_owned()),
-                Message::CloseContext,
-            )
-            .title(fl!("about")),
         };
-        drawer.content = widget::toaster(&self.toasts, drawer.content);
-        Some(drawer)
+
+        widget::context_drawer(
+            widget::toaster(&self.toasts, content),
+            Message::CloseContext,
+        )
+        .title(self.context_page.title())
     }
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {
@@ -331,7 +330,7 @@ impl cosmic::Application for AppModel {
             self.reader.subscription().map(Message::Reader),
             shortcuts::subscription(
                 self.core.main_window_id(),
-                if self.core.window.show_context
+                if self.core.show_context()
                     && self.context_page == ContextPage::Accounts
                     && self.accounts.is_editing()
                 {
@@ -465,7 +464,7 @@ impl cosmic::Application for AppModel {
             }
             Message::ResizePanes(event) => self.panes.resize(event.split, event.ratio),
             Message::ToggleContextPage(page) => {
-                let show = self.context_page != page || !self.core.window.show_context;
+                let show = self.context_page != page || !self.core.show_context();
                 self.context_page = page;
                 self.set_show_context(show);
                 if show && page == ContextPage::Accounts {
@@ -474,7 +473,7 @@ impl cosmic::Application for AppModel {
             }
             Message::WindowFocused(id) => {
                 if self.core.main_window_is(id)
-                    && self.core.window.show_context
+                    && self.core.show_context()
                     && self.context_page == ContextPage::Accounts
                 {
                     return self.update(Message::Accounts(accounts::Message::Discover));
@@ -635,7 +634,7 @@ impl cosmic::Application for AppModel {
             .into()
         };
 
-        if self.core.window.show_context {
+        if self.core.show_context() {
             content
         } else {
             widget::toaster(&self.toasts, content).into()
@@ -742,13 +741,13 @@ impl cosmic::Application for AppModel {
         if self.permanent_delete.take().is_some() {
             return Task::none();
         }
-        if self.core.window.show_context
+        if self.core.show_context()
             && self.context_page == ContextPage::Accounts
             && self.accounts.is_editing()
         {
             return self.update(Message::Accounts(accounts::Message::CancelCustomForm));
         }
-        if self.core.window.show_context
+        if self.core.show_context()
             && self.context_page == ContextPage::Accounts
             && self.accounts.is_adding_online()
         {
@@ -757,7 +756,7 @@ impl cosmic::Application for AppModel {
         if self.composer.is_open() {
             return self.update(Message::Composer(composer::Message::Close));
         }
-        if self.core.window.show_context {
+        if self.core.show_context() {
             self.set_show_context(false);
             return Task::none();
         }
