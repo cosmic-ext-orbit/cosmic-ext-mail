@@ -212,7 +212,8 @@ impl cosmic::Application for AppModel {
         let availability = Task::perform(accounts::enabled_ids(), |result| {
             Message::AccountsAvailability(result).into()
         });
-        (app, Task::batch([open, load, availability]))
+        let discover = app.update(Message::Accounts(accounts::Message::Discover));
+        (app, Task::batch([open, load, availability, discover]))
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
@@ -351,6 +352,21 @@ impl cosmic::Application for AppModel {
         match message {
             Message::Accounts(accounts::Message::Notify(message)) => {
                 return self.mail_action_error(message);
+            }
+            Message::Accounts(accounts::Message::Discovered(result)) => {
+                let before: std::collections::HashSet<_> =
+                    self.accounts.usable_ids().into_iter().collect();
+                let update = self
+                    .accounts
+                    .update(accounts::Message::Discovered(result))
+                    .map(|message| Message::Accounts(message).into());
+                let after: std::collections::HashSet<_> =
+                    self.accounts.usable_ids().into_iter().collect();
+                return if before == after {
+                    update
+                } else {
+                    Task::batch([update, self.reload_mail()])
+                };
             }
             Message::Accounts(message) => {
                 let add = matches!(
