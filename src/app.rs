@@ -11,6 +11,7 @@ use crate::features::{
     search::{self, Search},
 };
 use crate::fl;
+use crate::tray;
 use cosmic::Application;
 use cosmic::app::Task;
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
@@ -101,6 +102,7 @@ pub enum Message {
     SetFetchSenderPhotos(bool),
     SenderPhoto(String, Option<cosmic::iced::widget::image::Handle>),
     SetMessageActions(usize),
+    Tray(tray::Event),
     SetStartAtLogin(bool),
     StartAtLoginApplied(Result<(), String>),
     ConfigUpdated(Config),
@@ -360,6 +362,7 @@ impl cosmic::Application for AppModel {
                 .map(Message::Composer),
             cosmic::iced::time::every(std::time::Duration::from_secs(60))
                 .map(|_| Message::CheckInbox),
+            tray::subscription().map(Message::Tray),
             cosmic::iced::window::close_requests().map(Message::WindowCloseRequested),
             cosmic::iced::event::listen_with(|event, _, id| {
                 matches!(event, cosmic::iced::Event::Window(window::Event::Focused))
@@ -626,6 +629,8 @@ impl cosmic::Application for AppModel {
                     self.apply_config(config);
                 }
             }
+            Message::Tray(tray::Event::Open) => return self.open_window(),
+            Message::Tray(tray::Event::Quit) => return self.update(Message::ExitRequested),
             Message::SetStartAtLogin(enabled) => {
                 let Some(handler) = &self.config_handler else {
                     return Task::none();

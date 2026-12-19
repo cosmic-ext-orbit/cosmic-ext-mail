@@ -145,6 +145,7 @@ start-at-login = Start at login
 start-at-login-denied = Starting at login was not allowed.
 start-at-login-failed = Could not update the start at login setting.
 background-reason = Check for new mail while the window is closed.
+tray-open = Open Mail
 mail-quit = Quit Mail
 mail-new-notification = New mail
 mail-new-notification-count = { $count ->

@@ -126,6 +126,7 @@ start-at-login = Starta vid inloggning
 start-at-login-denied = Start vid inloggning tilläts inte.
 start-at-login-failed = Kunde inte uppdatera inställningen för start vid inloggning.
 background-reason = Kontrollera nya meddelanden medan fönstret är stängt.
+tray-open = Öppna Mail
 mail-quit = Avsluta Mail
 mail-new-notification = Nytt mail
 mail-new-notification-count = { $count ->
