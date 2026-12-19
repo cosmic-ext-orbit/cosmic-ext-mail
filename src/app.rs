@@ -136,17 +136,37 @@ pub struct AppModel {
 pub const BACKGROUND_ARG: &str = "--background";
 const BACKGROUND_ACTION: &str = "background";
 
+const MAILTO_ACTION: &str = "mailto";
+
 pub struct Flags {
     pub background: bool,
+    mailto: Vec<String>,
     action: Option<String>,
 }
 
 impl Flags {
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Self {
-        let background = args.into_iter().any(|arg| arg == BACKGROUND_ARG);
+        let mut background = false;
+        let mut mailto = Vec::new();
+        for arg in args.into_iter().skip(1) {
+            if arg == BACKGROUND_ARG {
+                background = true;
+            } else if arg.len() > 7 && arg[..7].eq_ignore_ascii_case("mailto:") {
+                mailto.push(arg);
+            }
+        }
+        background &= mailto.is_empty();
+        let action = if !mailto.is_empty() {
+            Some(MAILTO_ACTION)
+        } else if background {
+            Some(BACKGROUND_ACTION)
+        } else {
+            None
+        };
         Self {
             background,
-            action: background.then(|| BACKGROUND_ACTION.to_owned()),
+            mailto,
+            action: action.map(str::to_owned),
         }
     }
 }
@@ -157,6 +177,10 @@ impl cosmic::app::CosmicFlags for Flags {
 
     fn action(&self) -> Option<&Self::SubCommand> {
         self.action.as_ref()
+    }
+
+    fn args(&self) -> Vec<&str> {
+        self.mailto.iter().map(String::as_str).collect()
     }
 }
 
@@ -244,6 +268,10 @@ impl cosmic::Application for AppModel {
             Message::AccountsAvailability(result).into()
         });
         let discover = app.update(Message::Accounts(accounts::Message::Discover));
+        let compose = flags
+            .mailto
+            .first()
+            .map_or_else(Task::none, |link| app.compose_mailto(link));
         let background = if flags.background || app.config.start_at_login {
             app.request_background()
         } else {
@@ -251,7 +279,7 @@ impl cosmic::Application for AppModel {
         };
         (
             app,
-            Task::batch([open, load, availability, discover, background]),
+            Task::batch([open, load, availability, discover, background, compose]),
         )
     }
 
@@ -809,14 +837,26 @@ impl cosmic::Application for AppModel {
 
     #[cfg(target_os = "linux")]
     fn dbus_activation(&mut self, message: cosmic::dbus_activation::Message) -> Task<Message> {
-        if let cosmic::dbus_activation::Details::ActivateAction { action, .. } = &message.msg {
-            match action.as_str() {
-                "quit" => return self.update(Message::ExitRequested),
-                BACKGROUND_ACTION => return Task::none(),
-                _ => {}
+        let link = match &message.msg {
+            cosmic::dbus_activation::Details::ActivateAction { action, args } => {
+                match action.as_str() {
+                    "quit" => return self.update(Message::ExitRequested),
+                    BACKGROUND_ACTION => return Task::none(),
+                    MAILTO_ACTION => args.first().cloned(),
+                    _ => None,
+                }
             }
+            cosmic::dbus_activation::Details::Open { url } => url
+                .iter()
+                .find(|url| url.scheme() == "mailto")
+                .map(ToString::to_string),
+            cosmic::dbus_activation::Details::Activate => None,
+        };
+        let open = self.open_window();
+        match link {
+            Some(link) => Task::batch([open, self.compose_mailto(&link)]),
+            None => open,
         }
-        self.open_window()
     }
 
     fn on_escape(&mut self) -> Task<Message> {
@@ -954,6 +994,12 @@ impl AppModel {
             .push(preferences)
             .push(accounts)
             .into()
+    }
+
+    fn compose_mailto(&mut self, link: &str) -> Task<Message> {
+        self.composer
+            .compose_mailto(link)
+            .map(|message| Message::Composer(message).into())
     }
 
     fn request_background(&mut self) -> Task<Message> {

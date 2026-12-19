@@ -228,6 +228,38 @@ impl Composer {
         self.open(draft)
     }
 
+    pub fn compose_mailto(&mut self, link: &str) -> Task<Message> {
+        let Ok(url) = url::Url::parse(link.trim()) else {
+            return Task::none();
+        };
+        if !url.scheme().eq_ignore_ascii_case("mailto") {
+            return Task::none();
+        }
+        let mut draft = Draft::new(None);
+        let mut fields: [Vec<String>; 3] = Default::default();
+        let path = urlencoding::decode(url.path())
+            .map_or_else(|_| String::new(), |path| path.into_owned());
+        fields[0].push(path);
+        for (key, value) in url.query_pairs() {
+            match key.to_ascii_lowercase().as_str() {
+                "to" => fields[0].push(value.into_owned()),
+                "cc" => fields[1].push(value.into_owned()),
+                "bcc" => fields[2].push(value.into_owned()),
+                "subject" => draft.subject = value.into_owned(),
+                "body" => draft.body = value.into_owned(),
+                _ => {}
+            }
+        }
+        for (input, values) in draft.inputs.iter_mut().zip(fields) {
+            *input = values
+                .into_iter()
+                .filter(|value| !value.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join(", ");
+        }
+        self.open(draft)
+    }
+
     pub fn reply(
         &mut self,
         mail: &Mail,
