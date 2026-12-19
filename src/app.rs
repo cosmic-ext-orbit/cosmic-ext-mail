@@ -659,6 +659,12 @@ impl cosmic::Application for AppModel {
                 }
             }
             Message::Tray(tray::Event::Open) => return self.open_window(),
+            Message::Tray(tray::Event::Compose) => {
+                return Task::batch([
+                    self.open_window(),
+                    self.update(Message::Composer(composer::Message::Open)),
+                ]);
+            }
             Message::Tray(tray::Event::Quit) => return self.update(Message::ExitRequested),
             Message::SetStartAtLogin(enabled) => {
                 let Some(handler) = &self.config_handler else {

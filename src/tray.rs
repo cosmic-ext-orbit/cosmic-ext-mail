@@ -30,6 +30,7 @@ const ICONS: [(&str, &[u8]); 2] = [
 #[derive(Clone, Copy, Debug)]
 pub enum Event {
     Open,
+    Compose,
     Quit,
 }
 
@@ -86,6 +87,15 @@ impl ksni::Tray for Tray {
                 icon_name: ICON.into(),
                 activate: Box::new(|tray: &mut Self| {
                     let _ = tray.events.send(Event::Open);
+                }),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
+                label: fl!("new-message"),
+                icon_name: "mail-message-new-symbolic".into(),
+                activate: Box::new(|tray: &mut Self| {
+                    let _ = tray.events.send(Event::Compose);
                 }),
                 ..Default::default()
             }
