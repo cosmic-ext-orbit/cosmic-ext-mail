@@ -26,6 +26,8 @@ service := appid + '.service'
 service-dst := base-dir / 'share' / 'dbus-1' / 'services' / service
 icons-dst := base-dir / 'share' / 'icons' / 'hicolor'
 icon-svg-dst := icons-dst / 'scalable' / 'apps' / icon-svg
+symbolic-icons-src := 'resources' / 'icons' / 'hicolor' / 'symbolic' / 'apps'
+symbolic-icons-dst := icons-dst / 'symbolic' / 'apps'
 
 # Default recipe which runs `just build-release`
 default: build-release
@@ -70,10 +72,11 @@ install:
     install -d {{ parent_directory(service-dst) }}
     sed 's|@bin@|{{bin-dst}}|' resources/app.service > {{service-dst}}
     install -Dm0644 {{ 'resources' / 'icons' / 'hicolor' / 'scalable' / 'apps' / 'icon.svg' }} {{icon-svg-dst}}
+    install -Dm0644 -t {{symbolic-icons-dst}} {{symbolic-icons-src}}/{{appid}}-symbolic.svg {{symbolic-icons-src}}/{{appid}}-unread-symbolic.svg
 
 # Uninstalls installed files
 uninstall:
-    rm {{bin-dst}} {{desktop-dst}} {{service-dst}} {{icon-svg-dst}}
+    rm {{bin-dst}} {{desktop-dst}} {{service-dst}} {{icon-svg-dst}} {{symbolic-icons-dst}}/{{appid}}-symbolic.svg {{symbolic-icons-dst}}/{{appid}}-unread-symbolic.svg
 
 # Vendor dependencies locally
 vendor:

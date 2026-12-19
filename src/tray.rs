@@ -12,7 +12,20 @@ use std::path::PathBuf;
 use tokio::sync::mpsc;
 
 const APP_ID: &str = "dev.edfloreshz.Mail";
-const ICON: &[u8] = include_bytes!("../resources/icons/hicolor/scalable/apps/icon.svg");
+const ICON: &str = "dev.edfloreshz.Mail-symbolic";
+const ATTENTION_ICON: &str = "dev.edfloreshz.Mail-unread-symbolic";
+const ICONS: [(&str, &[u8]); 2] = [
+    (
+        ICON,
+        include_bytes!("../resources/icons/hicolor/symbolic/apps/dev.edfloreshz.Mail-symbolic.svg"),
+    ),
+    (
+        ATTENTION_ICON,
+        include_bytes!(
+            "../resources/icons/hicolor/symbolic/apps/dev.edfloreshz.Mail-unread-symbolic.svg"
+        ),
+    ),
+];
 
 #[derive(Clone, Copy, Debug)]
 pub enum Event {
@@ -36,7 +49,7 @@ impl ksni::Tray for Tray {
     }
 
     fn icon_name(&self) -> String {
-        APP_ID.to_owned()
+        ICON.to_owned()
     }
 
     fn icon_theme_path(&self) -> String {
@@ -52,7 +65,7 @@ impl ksni::Tray for Tray {
     }
 
     fn attention_icon_name(&self) -> String {
-        APP_ID.to_owned()
+        ATTENTION_ICON.to_owned()
     }
 
     fn tool_tip(&self) -> ksni::ToolTip {
@@ -116,9 +129,12 @@ fn install_icon() -> String {
         return String::new();
     };
     let theme = runtime.join("cosmic-ext-mail").join("icons");
-    let directory = theme.join("hicolor").join("scalable").join("apps");
-    let written = std::fs::create_dir_all(&directory)
-        .and_then(|()| std::fs::write(directory.join(format!("{APP_ID}.svg")), ICON));
+    let directory = theme.join("hicolor").join("symbolic").join("apps");
+    let written = std::fs::create_dir_all(&directory).and_then(|()| {
+        ICONS.iter().try_for_each(|(name, data)| {
+            std::fs::write(directory.join(format!("{name}.svg")), data)
+        })
+    });
     if written.is_ok() {
         theme.to_string_lossy().into_owned()
     } else {
