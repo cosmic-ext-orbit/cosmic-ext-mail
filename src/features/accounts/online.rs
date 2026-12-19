@@ -194,6 +194,10 @@ pub(super) fn cancel(state: &str) {
     }
 }
 
+pub(super) async fn reset_store() -> Result<(), Error> {
+    accounts::store::reset(&Config::new(APP_ID)).map_err(Error::from)
+}
+
 pub(super) async fn remove(id: Uuid) -> Result<(), Error> {
     manager().await?.remove(id).await.map_err(Error::from)
 }

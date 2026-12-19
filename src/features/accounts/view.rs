@@ -80,7 +80,7 @@ pub fn view(app: &Accounts) -> Element<'_, Message> {
         on_cancel: &cancel_custom,
     });
 
-    accounts::ui::view(AccountsView {
+    let panel = accounts::ui::view(AccountsView {
         service: Service::Mail,
         accounts: rows,
         pending: app.auth.as_ref(),
@@ -99,7 +99,23 @@ pub fn view(app: &Accounts) -> Element<'_, Message> {
         on_reconnect: &reconnect,
         on_toggle: &toggle_link,
         on_sync: None,
-    })
+    });
+
+    if app.store_unreadable {
+        cosmic::widget::column::with_capacity(2)
+            .spacing(cosmic::theme::spacing().space_m)
+            .push(accounts::ui::store_reset_notice(
+                accounts::ui::StoreResetLabels {
+                    message: fl!("account-store-reset-message").into(),
+                    action: fl!("account-store-reset-action").into(),
+                },
+                Message::ResetStore,
+            ))
+            .push(panel)
+            .into()
+    } else {
+        panel
+    }
 }
 
 fn finish_body(provider: Provider) -> String {

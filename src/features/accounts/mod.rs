@@ -33,6 +33,7 @@ pub enum Error {
     ConnectionTask,
     ConnectionTimeout,
     OnlineUnavailable,
+    StoreUnreadable,
     OnlineNotConfigured,
     OnlineAccessFailed,
     OnlineDisabled,
@@ -47,9 +48,13 @@ impl From<accounts::Error> for Error {
     fn from(error: accounts::Error) -> Self {
         use accounts::Error as Library;
         match error {
-            Library::StorageUnavailable(_) | Library::StorageCorrupt(_) => {
+            Library::StorageUnavailable(_) => {
                 eprintln!("Secure account storage failed: {error}");
                 Self::OnlineUnavailable
+            }
+            Library::StorageCorrupt(_) => {
+                eprintln!("Secure account storage failed: {error}");
+                Self::StoreUnreadable
             }
             Library::InvalidClientConfig(_) | Library::MissingClientConfig(_, _) => {
                 Self::OnlineNotConfigured
@@ -85,6 +90,7 @@ impl Error {
             Self::ConnectionTask => fl!("account-error-connection-task"),
             Self::ConnectionTimeout => fl!("account-error-connection-timeout"),
             Self::OnlineUnavailable => fl!("account-error-online-unavailable"),
+            Self::StoreUnreadable => fl!("account-error-store-unreadable"),
             Self::OnlineNotConfigured => fl!("account-error-online-not-configured"),
             Self::OnlineAccessFailed => fl!("account-error-online-access-failed"),
             Self::OnlineDisabled => fl!("account-error-online-disabled"),
@@ -117,6 +123,8 @@ pub enum Message {
     Reconnect(Uuid),
     RemoveOnline(Uuid),
     RemovedOnline(Result<(), Error>),
+    ResetStore,
+    StoreReset(Result<(), Error>),
     ToggleFinished(Result<(Uuid, bool), Error>),
     ToggleLink(Uuid, bool),
     /// Account alerts are delivered by the host application's toaster.
@@ -138,6 +146,7 @@ pub struct Accounts {
     adding_online: bool,
     custom_form: Option<MailForm>,
     busy: bool,
+    store_unreadable: bool,
 }
 
 impl Accounts {
@@ -151,6 +160,7 @@ impl Accounts {
             adding_online: false,
             custom_form: None,
             busy: false,
+            store_unreadable: false,
         }
     }
 
@@ -215,6 +225,7 @@ impl Accounts {
                 self.discovering = false;
                 match result {
                     Ok(managed) => {
+                        self.store_unreadable = false;
                         self.available = online::enabled_from(&managed);
                         self.usable_online =
                             Some(self.available.iter().map(|account| account.id).collect());
@@ -223,6 +234,7 @@ impl Accounts {
                     Err(error) => {
                         self.available.clear();
                         self.managed.clear();
+                        self.store_unreadable = matches!(error, Error::StoreUnreadable);
                         return notify(error.text());
                     }
                 }
@@ -359,6 +371,24 @@ impl Accounts {
                     Task::perform(online::managed(), Message::Discovered),
                     notify(message),
                 ]);
+            }
+            Message::ResetStore if !self.busy => {
+                self.busy = true;
+                return Task::perform(online::reset_store(), Message::StoreReset);
+            }
+            Message::StoreReset(result) => {
+                self.busy = false;
+                return match result {
+                    Ok(()) => {
+                        self.store_unreadable = false;
+                        self.discovering = true;
+                        Task::batch([
+                            Task::perform(online::managed(), Message::Discovered),
+                            notify(fl!("account-store-reset-success")),
+                        ])
+                    }
+                    Err(error) => notify(error.text()),
+                };
             }
             Message::ToggleFinished(result) => {
                 self.busy = false;
