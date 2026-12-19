@@ -166,6 +166,8 @@ appimage:
     install -Dm644 target/xdgen/app.metainfo.xml "$tools/AppDir/usr/share/metainfo/{{appid}}.metainfo.xml"
     install -Dm644 resources/icons/hicolor/scalable/apps/icon.svg "$tools/{{appid}}.svg"
     install -Dm644 target/xdgen/app.desktop "$tools/{{desktop}}"
+    version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+    sed -i "/^\[Desktop Entry\]/a X-AppImage-Version=$version" "$tools/{{desktop}}"
     desktop-file-validate "$tools/{{desktop}}"
     APPIMAGE_EXTRACT_AND_RUN=1 "$tools/linuxdeploy" --appdir "$tools/AppDir" \
       --executable "{{cargo-target-dir}}/release/{{name}}" \
@@ -188,6 +190,7 @@ appimage:
     test -s squashfs-root/usr/share/metainfo/{{appdata}}
     grep -Fx 'Icon={{appid}}' squashfs-root/{{desktop}}
     grep -Fx 'StartupWMClass={{appid}}' squashfs-root/{{desktop}}
+    grep -Fx "X-AppImage-Version=$version" squashfs-root/{{desktop}}
     sha256sum "$APPIMAGE" "$APPIMAGE.zsync" > SHA256SUMS
     sha256sum --check SHA256SUMS
     mv -- "$APPIMAGE" "$APPIMAGE.zsync" SHA256SUMS "$output/"
