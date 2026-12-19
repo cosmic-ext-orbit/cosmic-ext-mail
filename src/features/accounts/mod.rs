@@ -124,6 +124,7 @@ pub enum Message {
     RemoveOnline(Uuid),
     RemovedOnline(Result<(), Error>),
     ResetStore,
+    DismissStoreDialog,
     StoreReset(Result<(), Error>),
     ToggleFinished(Result<(Uuid, bool), Error>),
     ToggleLink(Uuid, bool),
@@ -147,6 +148,7 @@ pub struct Accounts {
     custom_form: Option<MailForm>,
     busy: bool,
     store_unreadable: bool,
+    store_dialog: bool,
 }
 
 impl Accounts {
@@ -161,6 +163,7 @@ impl Accounts {
             custom_form: None,
             busy: false,
             store_unreadable: false,
+            store_dialog: false,
         }
     }
 
@@ -203,6 +206,21 @@ impl Accounts {
         self.available = accounts;
     }
 
+    pub fn store_dialog(&self) -> Option<cosmic::Element<'_, Message>> {
+        self.store_dialog.then(|| {
+            accounts::ui::store_reset_dialog(
+                accounts::ui::StoreResetLabels {
+                    title: fl!("account-store-reset-title").into(),
+                    message: fl!("account-store-reset-message").into(),
+                    action: fl!("account-store-reset-action").into(),
+                    dismiss: fl!("account-store-reset-dismiss").into(),
+                },
+                Message::ResetStore,
+                Message::DismissStoreDialog,
+            )
+        })
+    }
+
     pub fn is_editing(&self) -> bool {
         self.custom_form.is_some()
     }
@@ -226,6 +244,7 @@ impl Accounts {
                 match result {
                     Ok(managed) => {
                         self.store_unreadable = false;
+                        self.store_dialog = false;
                         self.available = online::enabled_from(&managed);
                         self.usable_online =
                             Some(self.available.iter().map(|account| account.id).collect());
@@ -234,7 +253,9 @@ impl Accounts {
                     Err(error) => {
                         self.available.clear();
                         self.managed.clear();
-                        self.store_unreadable = matches!(error, Error::StoreUnreadable);
+                        let unreadable = matches!(error, Error::StoreUnreadable);
+                        self.store_dialog |= unreadable && !self.store_unreadable;
+                        self.store_unreadable = unreadable;
                         return notify(error.text());
                     }
                 }
@@ -372,7 +393,12 @@ impl Accounts {
                     notify(message),
                 ]);
             }
+            Message::DismissStoreDialog => {
+                self.store_dialog = false;
+                return Task::none();
+            }
             Message::ResetStore if !self.busy => {
+                self.store_dialog = false;
                 self.busy = true;
                 return Task::perform(online::reset_store(), Message::StoreReset);
             }

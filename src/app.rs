@@ -780,6 +780,9 @@ impl cosmic::Application for AppModel {
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
+        if let Some(dialog) = self.accounts.store_dialog() {
+            return Some(dialog.map(Message::Accounts));
+        }
         if self.permanent_delete.is_some() {
             return Some(
                 widget::dialog()
