@@ -64,6 +64,7 @@ pub struct EmailView {
     focused: Cell<bool>,
     dragging: Cell<bool>,
     selection_anchor: Cell<Option<(blitz_dom::NodeId, usize)>>,
+    press_point: Cell<Option<(f32, f32)>>,
     cursor: Cell<cursor_icon::CursorIcon>,
 }
 
@@ -112,6 +113,7 @@ impl EmailView {
             focused: Cell::new(false),
             dragging: Cell::new(false),
             selection_anchor: Cell::new(None),
+            press_point: Cell::new(None),
             cursor: Cell::new(cursor_icon::CursorIcon::Default),
         })
     }

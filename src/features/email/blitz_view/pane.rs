@@ -21,6 +21,7 @@ pub(super) struct Pane<'a> {
 }
 
 const LINE_SCROLL: f32 = 76.0;
+const CLICK_SLOP: f32 = 4.0;
 
 impl<Message> Widget<Message, Theme, Renderer> for Pane<'_> {
     fn size(&self) -> Size<Length> {
@@ -114,6 +115,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Pane<'_> {
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
                 if preview.dragging.replace(false) =>
             {
+                if let (Some((x, y)), Some((press_x, press_y))) =
+                    (point, preview.press_point.take())
+                    && (x - press_x).abs() < CLICK_SLOP
+                    && (y - press_y).abs() < CLICK_SLOP
+                {
+                    preview.open_link_at(x, y);
+                }
                 handled = true;
             }
             Event::Mouse(mouse::Event::WheelScrolled { delta }) if inside => {
@@ -191,6 +199,7 @@ impl EmailView {
             return false;
         };
         self.dragging.set(true);
+        self.press_point.set(Some((x, y)));
         let position = doc.find_text_position(x, y);
         self.selection_anchor.set(position);
         if let Some((node, offset)) = position {
@@ -217,6 +226,32 @@ impl EmailView {
     fn frame_size(&self) -> (u32, u32) {
         let (width, height, _) = self.state.borrow().layout;
         (width.max(1), height.max(1))
+    }
+
+    fn open_link_at(&self, x: f32, y: f32) {
+        let state = self.state.borrow();
+        let Some(doc) = state.doc.as_ref() else {
+            return;
+        };
+        let mut node = doc.hit(x, y).and_then(|hit| doc.get_node(hit.node_id));
+        while let Some(current) = node {
+            if current
+                .element_data()
+                .is_some_and(|element| element.is_link())
+            {
+                let href = current
+                    .attrs()
+                    .and_then(|attrs| attrs.iter().find(|attr| &*attr.name.local == "href"))
+                    .map(|attr| attr.value.as_str());
+                if let Some(url) = href.and_then(|href| url::Url::parse(href.trim()).ok())
+                    && matches!(url.scheme(), "http" | "https" | "mailto")
+                {
+                    let _ = open::that_detached(url.as_str());
+                }
+                return;
+            }
+            node = current.parent.and_then(|id| doc.get_node(id));
+        }
     }
 
     fn selected_text(&self) -> Option<String> {
