@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::background::is_flatpak;
+use crate::features::mailbox::Folder;
 use crate::fl;
 use crate::unread;
 use cosmic::iced::{Subscription, futures::SinkExt, stream};
@@ -31,6 +32,7 @@ const ICONS: [(&str, &[u8]); 2] = [
 pub enum Event {
     Open,
     Compose,
+    Folder(Folder),
     Quit,
 }
 
@@ -81,7 +83,7 @@ impl ksni::Tray for Tray {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        vec![
+        let mut items = vec![
             StandardItem {
                 label: fl!("tray-open"),
                 icon_name: ICON.into(),
@@ -101,6 +103,20 @@ impl ksni::Tray for Tray {
             }
             .into(),
             MenuItem::Separator,
+        ];
+        items.extend(Folder::ALL.map(|folder| {
+            StandardItem {
+                label: folder.label(),
+                icon_name: folder.icon().into(),
+                activate: Box::new(move |tray: &mut Self| {
+                    let _ = tray.events.send(Event::Folder(folder));
+                }),
+                ..Default::default()
+            }
+            .into()
+        }));
+        items.extend([
+            MenuItem::Separator,
             StandardItem {
                 label: fl!("mail-quit"),
                 icon_name: "application-exit-symbolic".into(),
@@ -110,7 +126,8 @@ impl ksni::Tray for Tray {
                 ..Default::default()
             }
             .into(),
-        ]
+        ]);
+        items
     }
 }
 

@@ -665,6 +665,14 @@ impl cosmic::Application for AppModel {
                     self.update(Message::Composer(composer::Message::Open)),
                 ]);
             }
+            Message::Tray(tray::Event::Folder(folder)) => {
+                let open = self.open_window();
+                let select = self
+                    .mailbox
+                    .folder_id(folder)
+                    .map_or_else(Task::none, |id| self.on_nav_select(id));
+                return Task::batch([open, select]);
+            }
             Message::Tray(tray::Event::Quit) => return self.update(Message::ExitRequested),
             Message::SetStartAtLogin(enabled) => {
                 let Some(handler) = &self.config_handler else {
