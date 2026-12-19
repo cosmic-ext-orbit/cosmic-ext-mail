@@ -25,6 +25,10 @@ const READER_STYLES: &str = "
     table:not(table table, [align]) {
         margin-inline: auto;
     }
+    td:not([hidden]),
+    th:not([hidden]) {
+        display: table-cell !important;
+    }
 ";
 
 const DARK_READER_STYLES: &str = "
