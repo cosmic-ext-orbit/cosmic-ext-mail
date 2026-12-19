@@ -104,7 +104,7 @@ dependencies = [
 [[package]]
 name = "accounts"
 version = "0.1.0"
-source = "git+https://github.com/cosmic-ext-orbit/cosmic-ext-accounts#820d397c05ab1aff862a7a73ce4b1e6d39c4c0d7"
+source = "git+https://github.com/cosmic-ext-orbit/cosmic-ext-accounts#029dbdee7034665412c6a52e7c9f585eadd21824"
 dependencies = [
  "ashpd 0.12.3",
  "async-trait",
