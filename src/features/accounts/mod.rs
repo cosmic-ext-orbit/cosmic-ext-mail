@@ -47,7 +47,10 @@ impl From<accounts::Error> for Error {
     fn from(error: accounts::Error) -> Self {
         use accounts::Error as Library;
         match error {
-            Library::StorageUnavailable(_) | Library::StorageCorrupt(_) => Self::OnlineUnavailable,
+            Library::StorageUnavailable(_) | Library::StorageCorrupt(_) => {
+                eprintln!("Secure account storage failed: {error}");
+                Self::OnlineUnavailable
+            }
             Library::InvalidClientConfig(_) | Library::MissingClientConfig(_, _) => {
                 Self::OnlineNotConfigured
             }
