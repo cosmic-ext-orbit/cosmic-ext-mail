@@ -127,11 +127,31 @@ pub struct AppModel {
     inbox_retry_at: tokio::time::Instant,
 }
 
-pub struct Flags;
+pub const BACKGROUND_ARG: &str = "--background";
+const BACKGROUND_ACTION: &str = "background";
+
+pub struct Flags {
+    pub background: bool,
+    action: Option<String>,
+}
+
+impl Flags {
+    pub fn from_args(args: impl IntoIterator<Item = String>) -> Self {
+        let background = args.into_iter().any(|arg| arg == BACKGROUND_ARG);
+        Self {
+            background,
+            action: background.then(|| BACKGROUND_ACTION.to_owned()),
+        }
+    }
+}
 
 impl cosmic::app::CosmicFlags for Flags {
     type SubCommand = String;
     type Args = Vec<String>;
+
+    fn action(&self) -> Option<&Self::SubCommand> {
+        self.action.as_ref()
+    }
 }
 
 impl cosmic::Application for AppModel {
@@ -149,7 +169,7 @@ impl cosmic::Application for AppModel {
         &mut self.core
     }
 
-    fn init(core: cosmic::Core, _: Flags) -> (Self, Task<Message>) {
+    fn init(core: cosmic::Core, flags: Flags) -> (Self, Task<Message>) {
         let (mut panes, list) = pane_grid::State::new(Pane::Messages);
         let (_, divider) = panes
             .split(pane_grid::Axis::Vertical, list, Pane::Reader)
@@ -207,7 +227,11 @@ impl cosmic::Application for AppModel {
             inbox_check_failed: false,
             inbox_retry_at: tokio::time::Instant::now(),
         };
-        let open = app.open_window();
+        let open = if flags.background {
+            Task::none()
+        } else {
+            app.open_window()
+        };
         let load = app.reload_mail();
         let availability = Task::perform(accounts::enabled_ids(), |result| {
             Message::AccountsAvailability(result).into()
@@ -745,10 +769,12 @@ impl cosmic::Application for AppModel {
 
     #[cfg(target_os = "linux")]
     fn dbus_activation(&mut self, message: cosmic::dbus_activation::Message) -> Task<Message> {
-        if let cosmic::dbus_activation::Details::ActivateAction { action, .. } = message.msg
-            && action == "quit"
-        {
-            return self.update(Message::ExitRequested);
+        if let cosmic::dbus_activation::Details::ActivateAction { action, .. } = &message.msg {
+            match action.as_str() {
+                "quit" => return self.update(Message::ExitRequested),
+                BACKGROUND_ACTION => return Task::none(),
+                _ => {}
+            }
         }
         self.open_window()
     }

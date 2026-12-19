@@ -20,5 +20,5 @@ fn main() -> cosmic::iced::Result {
     #[cfg(not(target_os = "linux"))]
     let run = cosmic::app::run::<app::AppModel>;
 
-    run(settings, app::Flags)
+    run(settings, app::Flags::from_args(std::env::args()))
 }
