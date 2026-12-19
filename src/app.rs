@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use crate::background;
 use crate::config::{Config, MessageActions};
 use crate::features::{
     accounts::{self, Accounts},
@@ -100,6 +101,8 @@ pub enum Message {
     SetFetchSenderPhotos(bool),
     SenderPhoto(String, Option<cosmic::iced::widget::image::Handle>),
     SetMessageActions(usize),
+    SetStartAtLogin(bool),
+    StartAtLoginApplied(Result<(), String>),
     ConfigUpdated(Config),
 }
 
@@ -125,6 +128,7 @@ pub struct AppModel {
     checking_inbox: bool,
     inbox_check_failed: bool,
     inbox_retry_at: tokio::time::Instant,
+    background_requested: bool,
 }
 
 pub const BACKGROUND_ARG: &str = "--background";
@@ -226,6 +230,7 @@ impl cosmic::Application for AppModel {
             checking_inbox: false,
             inbox_check_failed: false,
             inbox_retry_at: tokio::time::Instant::now(),
+            background_requested: false,
         };
         let open = if flags.background {
             Task::none()
@@ -237,7 +242,15 @@ impl cosmic::Application for AppModel {
             Message::AccountsAvailability(result).into()
         });
         let discover = app.update(Message::Accounts(accounts::Message::Discover));
-        (app, Task::batch([open, load, availability, discover]))
+        let background = if flags.background || app.config.start_at_login {
+            app.request_background()
+        } else {
+            Task::none()
+        };
+        (
+            app,
+            Task::batch([open, load, availability, discover, background]),
+        )
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
@@ -539,7 +552,7 @@ impl cosmic::Application for AppModel {
                     self.permanent_delete = None;
                     self.row_compose_request = None;
                     self.mailbox.cancel_sync();
-                    return self.check_inbox();
+                    return Task::batch([self.request_background(), self.check_inbox()]);
                 }
             }
             Message::WindowOpened => {
@@ -611,6 +624,28 @@ impl cosmic::Application for AppModel {
                 self.config_error = result.is_err();
                 if !self.config_error {
                     self.apply_config(config);
+                }
+            }
+            Message::SetStartAtLogin(enabled) => {
+                let Some(handler) = &self.config_handler else {
+                    return Task::none();
+                };
+                let mut config = self.config.clone();
+                let result = config.set_start_at_login(handler, enabled);
+                self.config_error = result.is_err();
+                if self.config_error {
+                    return Task::none();
+                }
+                self.apply_config(config);
+                self.background_requested = true;
+                return Task::perform(background::apply(enabled), |result| {
+                    Message::StartAtLoginApplied(result).into()
+                });
+            }
+            Message::StartAtLoginApplied(result) => {
+                if let Err(error) = result {
+                    eprintln!("Could not update background settings: {error}");
+                    return self.mail_action_error(fl!("start-at-login-failed"));
                 }
             }
             Message::ConfigUpdated(config) => self.apply_config(config),
@@ -855,6 +890,15 @@ impl AppModel {
                     .on_toggle_maybe(self.config_handler.as_ref().map(|_| Message::SetHideFooter)),
             ),
         );
+        preferences = preferences.add(
+            widget::settings::item::builder(fl!("start-at-login")).control(
+                widget::toggler(self.config.start_at_login).on_toggle_maybe(
+                    self.config_handler
+                        .as_ref()
+                        .map(|_| Message::SetStartAtLogin),
+                ),
+            ),
+        );
         let selected = MessageActions::ALL
             .iter()
             .position(|&style| style == self.config.message_actions);
@@ -905,6 +949,16 @@ impl AppModel {
             .push(preferences)
             .push(accounts)
             .into()
+    }
+
+    fn request_background(&mut self) -> Task<Message> {
+        if self.background_requested {
+            return Task::none();
+        }
+        self.background_requested = true;
+        Task::perform(background::apply(self.config.start_at_login), |result| {
+            Message::StartAtLoginApplied(result).into()
+        })
     }
 
     fn apply_config(&mut self, config: Config) {

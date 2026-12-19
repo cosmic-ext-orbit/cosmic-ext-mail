@@ -13,6 +13,7 @@ pub struct Config {
     pub show_recipient_pictures: bool,
     pub fetch_sender_photos: bool,
     pub message_actions: MessageActions,
+    pub start_at_login: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

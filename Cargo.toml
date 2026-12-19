@@ -8,6 +8,7 @@ repository = "https://github.com/cosmic-utils/cosmic-ext-mail"
 
 [dependencies]
 accounts = { git = "https://github.com/cosmic-ext-orbit/cosmic-ext-accounts", features = ["mail", "libcosmic"] }
+ashpd = { version = "0.12", default-features = false, features = ["tokio"] }
 base64 = "0.22"
 chrono = "0.4"
 euclid = "0.22"
