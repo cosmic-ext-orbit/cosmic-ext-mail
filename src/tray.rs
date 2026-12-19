@@ -35,7 +35,6 @@ pub enum Event {
 
 struct Tray {
     events: mpsc::UnboundedSender<Event>,
-    icon_theme_path: String,
     unread: usize,
 }
 
@@ -50,10 +49,6 @@ impl ksni::Tray for Tray {
 
     fn icon_name(&self) -> String {
         ICON.to_owned()
-    }
-
-    fn icon_theme_path(&self) -> String {
-        self.icon_theme_path.clone()
     }
 
     fn status(&self) -> ksni::Status {
@@ -124,21 +119,26 @@ async fn set_status(message: String) {
     let _ = proxy.set_status(&message).await;
 }
 
-fn install_icon() -> String {
-    let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else {
-        return String::new();
+fn install_icons() {
+    let Some(data) = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+    else {
+        return;
     };
-    let theme = runtime.join("cosmic-ext-mail").join("icons");
-    let directory = theme.join("hicolor").join("symbolic").join("apps");
-    let written = std::fs::create_dir_all(&directory).and_then(|()| {
-        ICONS.iter().try_for_each(|(name, data)| {
-            std::fs::write(directory.join(format!("{name}.svg")), data)
-        })
-    });
-    if written.is_ok() {
-        theme.to_string_lossy().into_owned()
-    } else {
-        String::new()
+    let directory = data.join("icons/hicolor/symbolic/apps");
+    if std::fs::create_dir_all(&directory).is_err() {
+        return;
+    }
+    for (name, contents) in ICONS {
+        let path = directory.join(format!("{name}.svg"));
+        if std::fs::read(&path).is_ok_and(|existing| existing == contents) {
+            continue;
+        }
+        if let Err(error) = std::fs::write(&path, contents) {
+            eprintln!("Could not install the tray icon: {error}");
+        }
     }
 }
 
@@ -148,16 +148,11 @@ pub fn subscription() -> Subscription<Event> {
             4,
             |mut output: cosmic::iced::futures::channel::mpsc::Sender<Event>| async move {
                 let (events, mut receiver) = mpsc::unbounded_channel();
+                if !is_flatpak() {
+                    install_icons();
+                }
                 let flatpak = is_flatpak();
-                let tray = Tray {
-                    events,
-                    icon_theme_path: if flatpak {
-                        String::new()
-                    } else {
-                        install_icon()
-                    },
-                    unread: 0,
-                };
+                let tray = Tray { events, unread: 0 };
                 let handle = tray
                     .disable_dbus_name(flatpak)
                     .assume_sni_available(true)
