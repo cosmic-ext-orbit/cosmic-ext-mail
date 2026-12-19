@@ -132,10 +132,12 @@ mail-unavailable = Det här meddelandet är inte längre tillgängligt. Uppdater
 mail-too-large = Detta meddelande överskrider gränsen på 25 MiB för förhandsgranskning.
 mail-unknown-sender = Okänd avsändare
 mail-no-subject = (Inget ämne)
+mail-no-recipients = (Inga mottagare)
+mail-draft = Utkast
 mail-show-remote-images = Ladda fjärrbilder
-mail-use-dark-theme = Använd mörkt tema 
-mail-use-light-theme = Använd ljust tema 
-mail-use-desktop-theme = Följ skrivbordstema
+mail-theme-system = Tema: System
+mail-theme-light = Tema: Ljust
+mail-theme-dark = Tema: Mörkt
 
 message-actions = Knappar för meddelandeåtgärder
 message-actions-icon-only = Ikon endast

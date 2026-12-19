@@ -3,5 +3,7 @@
 mod blitz_view;
 mod body;
 
+use body::dark;
+
 pub use blitz_view::EmailView;
 pub use body::{EmailBody, PreparedEmail};

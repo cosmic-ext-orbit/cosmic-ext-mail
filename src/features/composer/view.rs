@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::{Composer, Delivery, Message, Session};
-use crate::{features::accounts::Account, fl};
+use crate::{
+    features::{accounts::Account, mailbox::DraftRow},
+    fl,
+};
 use cosmic::{
     Element, Theme,
     iced::{Alignment, Border, Length, widget::text_editor},
     widget,
 };
-use uuid::Uuid;
 
 impl Composer {
     pub fn draft_count(&self) -> usize {
         self.drafts.len()
     }
 
-    pub fn draft_rows(&self) -> Vec<(Uuid, String)> {
+    pub fn draft_rows(&self) -> Vec<DraftRow> {
         self.drafts
             .iter()
             .map(|draft| {
@@ -23,7 +25,19 @@ impl Composer {
                 } else {
                     draft.subject.clone()
                 };
-                (draft.id, label)
+                let address = draft.recipients[0].first().cloned().unwrap_or_default();
+                let recipient = if draft.recipients[0].is_empty() {
+                    fl!("mail-no-recipients")
+                } else {
+                    draft.recipients[0].join(", ")
+                };
+                DraftRow {
+                    id: draft.id,
+                    subject: label,
+                    recipient,
+                    address,
+                    modified: draft.modified,
+                }
             })
             .collect()
     }

@@ -147,6 +147,7 @@ impl Reader {
                     move_to(Folder::Trash)
                 },
             ),
+            self.theme_button(mail, style),
             self.more_menu(mail, style),
             action_button(
                 style,
@@ -241,6 +242,29 @@ impl Reader {
         }
         header.into()
     }
+    fn theme_button(&self, mail: &Mail, style: MessageActions) -> Element<'static, Message> {
+        let current = self.theme_overrides.get(&mail.id).copied();
+        let (icon, label, next) = match current {
+            None => (
+                "computer-symbolic",
+                fl!("mail-theme-system"),
+                Some(false),
+            ),
+            Some(false) => ("weather-clear-symbolic", fl!("mail-theme-light"), Some(true)),
+            Some(true) => (
+                "weather-clear-night-symbolic",
+                fl!("mail-theme-dark"),
+                None,
+            ),
+        };
+        action_button(
+            style,
+            icon,
+            label,
+            matches!(self.body, Body::Ready).then(|| Message::SetTheme(mail.id.clone(), next)),
+        )
+    }
+
     fn more_menu(&self, mail: &Mail, style: MessageActions) -> Element<'static, Message> {
         let label = if mail.unread {
             fl!("mark-message-read")
@@ -258,24 +282,6 @@ impl Reader {
                 fl!("mail-show-remote-images"),
                 Some(Message::ShowRemoteImages),
             ));
-        }
-        if matches!(self.body, Body::Ready) {
-            let theme_override = self.theme_overrides.get(&mail.id).copied();
-            let is_dark = theme_override.unwrap_or_else(cosmic::theme::is_dark);
-            items.push((
-                if is_dark {
-                    fl!("mail-use-light-theme")
-                } else {
-                    fl!("mail-use-dark-theme")
-                },
-                Some(Message::SetTheme(mail.id.clone(), Some(!is_dark))),
-            ));
-            if theme_override.is_some() {
-                items.push((
-                    fl!("mail-use-desktop-theme"),
-                    Some(Message::SetTheme(mail.id.clone(), None)),
-                ));
-            }
         }
         let root = action_button(
             style,

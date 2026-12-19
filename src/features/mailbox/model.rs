@@ -118,6 +118,52 @@ impl Mail {
         size: f32,
         photo: Option<&cosmic::iced::widget::image::Handle>,
     ) -> Element<'a, Message> {
+        let name = if self.sender.is_empty() {
+            &self.address
+        } else {
+            &self.sender
+        };
+        avatar(name, size, photo)
+    }
+
+    pub fn matches(&self, query: &str) -> bool {
+        let mut words = query.split_whitespace().peekable();
+        if words.peek().is_none() {
+            return true;
+        }
+        let text = format!("{} {} {}", self.sender, self.address, self.subject).to_lowercase();
+        words.all(|word| text.contains(&word.to_lowercase()))
+    }
+}
+
+pub struct DraftRow {
+    pub id: uuid::Uuid,
+    pub subject: String,
+    pub recipient: String,
+    pub address: String,
+    pub modified: i64,
+}
+
+impl DraftRow {
+    pub fn display_time(&self) -> String {
+        let Some(date) = Local.timestamp_opt(self.modified, 0).single() else {
+            return String::new();
+        };
+        let format = if date.date_naive() == Local::now().date_naive() {
+            "%H:%M"
+        } else {
+            "%Y-%m-%d"
+        };
+        date.format(format).to_string()
+    }
+}
+
+pub fn avatar<'a, Message: 'a>(
+    name: &str,
+    size: f32,
+    photo: Option<&cosmic::iced::widget::image::Handle>,
+) -> Element<'a, Message> {
+    {
         if let Some(photo) = photo {
             return cosmic::iced::widget::image(photo.clone())
                 .width(size)
@@ -125,11 +171,6 @@ impl Mail {
                 .border_radius(size / 2.0)
                 .into();
         }
-        let name = if self.sender.is_empty() {
-            &self.address
-        } else {
-            &self.sender
-        };
         let initials: String = name
             .split_whitespace()
             .filter_map(|word| word.chars().find(|character| character.is_alphanumeric()))
@@ -154,14 +195,5 @@ impl Mail {
                 }
             }))
             .into()
-    }
-
-    pub fn matches(&self, query: &str) -> bool {
-        let mut words = query.split_whitespace().peekable();
-        if words.peek().is_none() {
-            return true;
-        }
-        let text = format!("{} {} {}", self.sender, self.address, self.subject).to_lowercase();
-        words.all(|word| text.contains(&word.to_lowercase()))
     }
 }

@@ -41,6 +41,6 @@ pub(super) fn plain_text_html(text: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;");
     format!(
-        r#"<!doctype html><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{escaped}</pre>"#
+        r#"<!doctype html><p style="margin:8px;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">{escaped}</p>"#
     )
 }

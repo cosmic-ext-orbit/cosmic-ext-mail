@@ -65,6 +65,7 @@ pub struct EmailView {
     dragging: Cell<bool>,
     selection_anchor: Cell<Option<(blitz_dom::NodeId, usize)>>,
     press_point: Cell<Option<(f32, f32)>>,
+    last_click: Cell<Option<(Instant, f32, f32, u8)>>,
     cursor: Cell<cursor_icon::CursorIcon>,
 }
 
@@ -114,6 +115,7 @@ impl EmailView {
             dragging: Cell::new(false),
             selection_anchor: Cell::new(None),
             press_point: Cell::new(None),
+            last_click: Cell::new(None),
             cursor: Cell::new(cursor_icon::CursorIcon::Default),
         })
     }
@@ -218,13 +220,18 @@ impl EmailView {
         } else {
             ColorScheme::Light
         };
+        let html: std::borrow::Cow<'_, str> = if state.dark {
+            super::dark::adapt(&state.html).into()
+        } else {
+            (&*state.html).into()
+        };
         let net = MailNet::shared(
             state.remote_images,
             self.wake.clone(),
             self.resource_loaded.clone(),
         );
         HtmlDocument::from_html(
-            &state.html,
+            &html,
             DocumentConfig {
                 viewport: Some(Viewport::new(width, height, scale, scheme)),
                 base_url: Some("http://cosmic-mail.invalid/".to_owned()),

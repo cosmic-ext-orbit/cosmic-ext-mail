@@ -151,10 +151,12 @@ mail-unavailable = This message is no longer available. Refresh the folder and t
 mail-too-large = This message exceeds the 25 MiB preview limit.
 mail-unknown-sender = Unknown sender
 mail-no-subject = (No subject)
+mail-no-recipients = (No recipients)
+mail-draft = Draft
 mail-show-remote-images = Load remote images
-mail-use-dark-theme = Use dark theme
-mail-use-light-theme = Use light theme
-mail-use-desktop-theme = Follow desktop theme
+mail-theme-system = Theme: System
+mail-theme-light = Theme: Light
+mail-theme-dark = Theme: Dark
 
 message-actions = Message action buttons
 message-actions-icon-only = Icon only

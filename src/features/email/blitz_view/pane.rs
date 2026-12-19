@@ -22,6 +22,41 @@ pub(super) struct Pane<'a> {
 
 const LINE_SCROLL: f32 = 76.0;
 const CLICK_SLOP: f32 = 4.0;
+const MULTI_CLICK_INTERVAL: std::time::Duration = std::time::Duration::from_millis(400);
+
+fn word_range(text: &str, offset: usize) -> (usize, usize) {
+    let mut offset = offset.min(text.len());
+    while !text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    let class = |character: char| {
+        if character.is_alphanumeric() || character == '_' {
+            0
+        } else if character.is_whitespace() {
+            1
+        } else {
+            2
+        }
+    };
+    let target = text[offset..]
+        .chars()
+        .next()
+        .or_else(|| text[..offset].chars().next_back());
+    let Some(target) = target.map(class) else {
+        return (offset, offset);
+    };
+    let start = text[..offset]
+        .char_indices()
+        .rev()
+        .take_while(|&(_, character)| class(character) == target)
+        .last()
+        .map_or(offset, |(index, _)| index);
+    let end = text[offset..]
+        .char_indices()
+        .find(|&(_, character)| class(character) != target)
+        .map_or(text.len(), |(index, _)| offset + index);
+    (start, end)
+}
 
 impl<Message> Widget<Message, Theme, Renderer> for Pane<'_> {
     fn size(&self) -> Size<Length> {
@@ -202,8 +237,41 @@ impl EmailView {
         self.press_point.set(Some((x, y)));
         let position = doc.find_text_position(x, y);
         self.selection_anchor.set(position);
+        let now = std::time::Instant::now();
+        let clicks = match self.last_click.get() {
+            Some((time, last_x, last_y, count))
+                if now.duration_since(time) < MULTI_CLICK_INTERVAL
+                    && (x - last_x).abs() < CLICK_SLOP
+                    && (y - last_y).abs() < CLICK_SLOP =>
+            {
+                count % 3 + 1
+            }
+            _ => 1,
+        };
+        self.last_click.set(Some((now, x, y, clicks)));
         if let Some((node, offset)) = position {
-            doc.set_text_selection(node, offset, node, offset);
+            let range = (clicks > 1)
+                .then(|| {
+                    let text = &doc
+                        .get_node(node)?
+                        .element_data()?
+                        .inline_layout_data
+                        .as_ref()?
+                        .text;
+                    Some(if clicks == 2 {
+                        word_range(text, offset)
+                    } else {
+                        (0, text.len())
+                    })
+                })
+                .flatten();
+            match range {
+                Some((start, end)) => {
+                    self.selection_anchor.set(Some((node, start)));
+                    doc.set_text_selection(node, start, node, end);
+                }
+                None => doc.set_text_selection(node, offset, node, offset),
+            }
         }
         drop(state);
         self.request_paint();

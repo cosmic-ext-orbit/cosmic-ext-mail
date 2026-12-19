@@ -30,7 +30,7 @@ impl Mailbox {
     pub fn view<'a>(
         &'a self,
         query: &'a str,
-        drafts: &[(uuid::Uuid, String)],
+        drafts: &[super::DraftRow],
         draft_read_error: bool,
         show_sender_pictures: bool,
         photos: Option<&crate::features::avatars::Avatars>,
@@ -41,11 +41,48 @@ impl Mailbox {
         let page = self.page_for(drafts.len(), thread_rows.len());
         let mut rows = widget::column::with_capacity(self.contents.failures.len() + 3).spacing(4);
         if self.folder == Folder::Drafts {
-            for (id, subject) in &drafts[page.drafts.clone()] {
+            for draft in &drafts[page.drafts.clone()] {
+                let line = widget::row::with_capacity(2)
+                    .push(widget::text::body(draft.recipient.clone()).width(Length::Fill))
+                    .push(widget::text::caption(draft.display_time()))
+                    .align_y(cosmic::iced::Alignment::Center)
+                    .spacing(4);
+                let body = widget::column::with_capacity(3)
+                    .push(line)
+                    .push(widget::text::body(draft.subject.clone()))
+                    .push(widget::text::caption(fl!("mail-draft")))
+                    .spacing(3);
+                let content: Element<_> = if show_sender_pictures {
+                    widget::row::with_capacity(2)
+                        .spacing(8)
+                        .align_y(cosmic::iced::Alignment::Center)
+                        .push(super::model::avatar(
+                            &draft.recipient,
+                            28.0,
+                            photos.and_then(|photos| photos.get(&draft.address)),
+                        ))
+                        .push(body)
+                        .into()
+                } else {
+                    body.into()
+                };
+                let button = widget::button::custom(content)
+                    .class(cosmic::theme::Button::ListItem(card_radius))
+                    .width(Length::Fill)
+                    .padding(10)
+                    .on_press(Message::ResumeDraft(draft.id));
                 rows = rows.push(
-                    widget::button::standard(subject.clone())
-                        .leading_icon(widget::icon::from_name("document-edit-symbolic"))
-                        .on_press(Message::ResumeDraft(*id)),
+                    widget::container(button)
+                        .width(Length::Fill)
+                        .padding(1)
+                        .style(|theme| {
+                            use cosmic::iced::widget::container::Catalog as _;
+
+                            let mut style = theme.style(&cosmic::theme::Container::Card);
+                            style.border.color = theme.current_container().component.divider.into();
+                            style.border.width = 1.0;
+                            style
+                        }),
                 );
             }
             if draft_read_error {
@@ -212,7 +249,7 @@ impl Mailbox {
             )
             .align_y(cosmic::iced::Alignment::Center);
         let pagination = (page.count > 1).then(|| {
-            widget::row::with_capacity(5)
+            let row = widget::row::with_capacity(5)
                 .push(widget::space::horizontal())
                 .push(
                     widget::button::icon(widget::icon::from_name("go-previous-symbolic"))
@@ -233,7 +270,11 @@ impl Mailbox {
                 )
                 .push(widget::space::horizontal())
                 .align_y(cosmic::iced::Alignment::Center)
-                .spacing(8)
+                .spacing(8);
+            widget::container(row)
+                .class(cosmic::theme::Container::Card)
+                .padding([4, 8])
+                .width(Length::Fill)
         });
         let content = widget::column::with_capacity(3)
             .push(header)
@@ -249,13 +290,12 @@ impl Mailbox {
             .height(Length::Fill);
 
         let card = widget::container(content)
-            .class(cosmic::theme::Container::Card)
-            .padding(12)
+            .padding([12, 2, 0, 2])
             .width(Length::Fill)
             .height(Length::Fill);
 
         widget::container(card)
-            .padding([0, CONTENT_GUTTER, CONTENT_GUTTER, CONTENT_GUTTER])
+            .padding([0, 4, CONTENT_GUTTER, 4])
             .width(Length::Fill)
             .height(Length::Fill)
             .into()

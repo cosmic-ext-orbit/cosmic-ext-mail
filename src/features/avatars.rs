@@ -56,9 +56,12 @@ fn normalize(address: &str) -> String {
     address.trim().to_lowercase()
 }
 
-async fn fetch(address: &str) -> Option<Handle> {
-    let client = CLIENT.as_ref().ok()?;
-    let _slot = REQUESTS.acquire().await.ok()?;
+enum Fetched {
+    Found(Vec<u8>),
+    Missing,
+}
+
+async fn download(client: &reqwest::Client, address: &str) -> Option<Fetched> {
     let hash = Sha256::digest(address.as_bytes());
     let mut response = client
         .get(format!(
@@ -66,16 +69,41 @@ async fn fetch(address: &str) -> Option<Handle> {
         ))
         .send()
         .await
-        .ok()?
-        .error_for_status()
         .ok()?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Some(Fetched::Missing);
+    }
+    if !response.status().is_success() {
+        return None;
+    }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.ok()? {
         if chunk.len() > MAX_RESPONSE_BYTES - bytes.len() {
-            return None;
+            return Some(Fetched::Missing);
         }
         bytes.extend_from_slice(&chunk);
     }
+    Some(Fetched::Found(bytes))
+}
+
+async fn fetch(address: &str) -> Option<Handle> {
+    let client = CLIENT.as_ref().ok()?;
+    let mut bytes = None;
+    for attempt in 0..3u64 {
+        let result = {
+            let _slot = REQUESTS.acquire().await.ok()?;
+            download(client, address).await
+        };
+        match result {
+            Some(Fetched::Found(found)) => {
+                bytes = Some(found);
+                break;
+            }
+            Some(Fetched::Missing) => return None,
+            None => tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await,
+        }
+    }
+    let bytes = bytes?;
 
     tokio::task::spawn_blocking(move || {
         let mut reader = image::ImageReader::new(Cursor::new(bytes))

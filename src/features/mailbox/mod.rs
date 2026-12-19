@@ -11,7 +11,7 @@ mod threads;
 
 pub use actions::Change;
 pub use list::{ComposeAction, RowAction};
-pub use model::{Contact, Folder, Mail, MailId};
+pub use model::{Contact, DraftRow, Folder, Mail, MailId};
 
 use cosmic::iced::{
     futures::{StreamExt, stream},
