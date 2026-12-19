@@ -88,7 +88,7 @@ impl ksni::Tray for Tray {
         vec![
             StandardItem {
                 label: fl!("tray-open"),
-                icon_name: "mail-unread-symbolic".into(),
+                icon_name: ICON.into(),
                 activate: Box::new(|tray: &mut Self| {
                     let _ = tray.events.send(Event::Open);
                 }),
