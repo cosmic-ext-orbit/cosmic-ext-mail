@@ -34,6 +34,7 @@
         "cargo build --release --frozen",
         "install -Dm0755 target/release/cosmic-ext-mail /app/bin/cosmic-ext-mail",
         "install -Dm0644 target/xdgen/app.desktop /app/share/applications/dev.edfloreshz.Mail.desktop",
+        "install -Dm0644 resources/app.service /app/share/dbus-1/services/dev.edfloreshz.Mail.service && sed -i 's|@bin@|/app/bin/cosmic-ext-mail|' /app/share/dbus-1/services/dev.edfloreshz.Mail.service",
         "install -Dm0644 target/xdgen/app.metainfo.xml /app/share/metainfo/dev.edfloreshz.Mail.metainfo.xml",
         "install -Dm0644 resources/icons/hicolor/scalable/apps/icon.svg /app/share/icons/hicolor/scalable/apps/dev.edfloreshz.Mail.svg"
       ],

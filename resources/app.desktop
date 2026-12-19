@@ -5,6 +5,7 @@ Type=Application
 Icon=dev.edfloreshz.Mail
 Exec=cosmic-ext-mail %F
 Terminal=false
+DBusActivatable=true
 StartupNotify=true
 StartupWMClass=dev.edfloreshz.Mail
 Categories=Network;Email;

@@ -22,6 +22,8 @@ base-dir := absolute_path(clean(rootdir / prefix))
 appdata-dst := base-dir / 'share' / 'appdata' / appdata
 bin-dst := base-dir / 'bin' / name
 desktop-dst := base-dir / 'share' / 'applications' / desktop
+service := appid + '.service'
+service-dst := base-dir / 'share' / 'dbus-1' / 'services' / service
 icons-dst := base-dir / 'share' / 'icons' / 'hicolor'
 icon-svg-dst := icons-dst / 'scalable' / 'apps' / icon-svg
 
@@ -65,11 +67,13 @@ install:
     install -Dm0755 {{ cargo-target-dir / 'release' / name }} {{bin-dst}}
     install -Dm0644 {{ 'target' / 'xdgen' / 'app.desktop' }} {{desktop-dst}}
     install -Dm0644 {{ 'target' / 'xdgen' / 'app.metainfo.xml' }} {{appdata-dst}}
+    install -d {{ parent_directory(service-dst) }}
+    sed 's|@bin@|{{bin-dst}}|' resources/app.service > {{service-dst}}
     install -Dm0644 {{ 'resources' / 'icons' / 'hicolor' / 'scalable' / 'apps' / 'icon.svg' }} {{icon-svg-dst}}
 
 # Uninstalls installed files
 uninstall:
-    rm {{bin-dst}} {{desktop-dst}} {{icon-svg-dst}}
+    rm {{bin-dst}} {{desktop-dst}} {{service-dst}} {{icon-svg-dst}}
 
 # Vendor dependencies locally
 vendor:
@@ -168,6 +172,7 @@ appimage:
     install -Dm644 target/xdgen/app.desktop "$tools/{{desktop}}"
     version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
     sed -i "/^\[Desktop Entry\]/a X-AppImage-Version=$version" "$tools/{{desktop}}"
+    sed -i '/^DBusActivatable=/d' "$tools/{{desktop}}"
     desktop-file-validate "$tools/{{desktop}}"
     APPIMAGE_EXTRACT_AND_RUN=1 "$tools/linuxdeploy" --appdir "$tools/AppDir" \
       --executable "{{cargo-target-dir}}/release/{{name}}" \
@@ -190,6 +195,7 @@ appimage:
     test -s squashfs-root/usr/share/metainfo/{{appdata}}
     grep -Fx 'Icon={{appid}}' squashfs-root/{{desktop}}
     grep -Fx 'StartupWMClass={{appid}}' squashfs-root/{{desktop}}
+    ! grep -q '^DBusActivatable=' squashfs-root/{{desktop}}
     grep -Fx "X-AppImage-Version=$version" squashfs-root/{{desktop}}
     sha256sum "$APPIMAGE" "$APPIMAGE.zsync" > SHA256SUMS
     sha256sum --check SHA256SUMS
