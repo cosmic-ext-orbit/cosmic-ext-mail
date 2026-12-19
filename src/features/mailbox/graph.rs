@@ -154,6 +154,12 @@ pub(super) async fn sync(
             messages,
             uid_validity: None,
         };
+        if folder == Folder::Inbox {
+            crate::unread::record(
+                account_id,
+                snapshot.messages.iter().filter(|mail| mail.unread).count(),
+            );
+        }
         let new_count = if folder == Folder::Inbox {
             previous.map_or(0, |previous| {
                 let known: HashSet<_> = previous.messages.iter().map(|mail| &mail.id).collect();

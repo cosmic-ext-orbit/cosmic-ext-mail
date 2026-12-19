@@ -478,6 +478,7 @@ impl cosmic::Application for AppModel {
                 let before: std::collections::HashSet<_> =
                     self.accounts.usable_ids().into_iter().collect();
                 if let Ok(ids) = result {
+                    crate::unread::retain(&ids);
                     self.accounts.set_usable_online(ids);
                 }
                 let after: std::collections::HashSet<_> =

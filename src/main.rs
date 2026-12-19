@@ -6,6 +6,7 @@ mod config;
 mod features;
 mod i18n;
 mod tray;
+mod unread;
 
 fn main() -> cosmic::iced::Result {
     // Get the system's preferred languages.

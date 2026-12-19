@@ -215,6 +215,12 @@ async fn sync(
             if downloads.is_closed() {
                 return Ok(());
             }
+            if folder == Folder::Inbox {
+                crate::unread::record(
+                    account.id,
+                    snapshot.messages.iter().filter(|mail| mail.unread).count(),
+                );
+            }
             if let Some(cache) = &cache {
                 let _ = cache.save_snapshot(folder, &snapshot);
                 if folder == Folder::Inbox

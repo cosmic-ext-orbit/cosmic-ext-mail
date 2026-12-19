@@ -2,6 +2,7 @@
 
 use crate::background::is_flatpak;
 use crate::fl;
+use crate::unread;
 use cosmic::iced::{Subscription, futures::SinkExt, stream};
 use ksni::{
     TrayMethods,
@@ -22,6 +23,7 @@ pub enum Event {
 struct Tray {
     events: mpsc::UnboundedSender<Event>,
     icon_theme_path: String,
+    unread: usize,
 }
 
 impl ksni::Tray for Tray {
@@ -39,6 +41,26 @@ impl ksni::Tray for Tray {
 
     fn icon_theme_path(&self) -> String {
         self.icon_theme_path.clone()
+    }
+
+    fn status(&self) -> ksni::Status {
+        if self.unread > 0 {
+            ksni::Status::NeedsAttention
+        } else {
+            ksni::Status::Active
+        }
+    }
+
+    fn attention_icon_name(&self) -> String {
+        APP_ID.to_owned()
+    }
+
+    fn tool_tip(&self) -> ksni::ToolTip {
+        ksni::ToolTip {
+            title: fl!("app-title"),
+            description: summary(self.unread),
+            ..Default::default()
+        }
     }
 
     fn category(&self) -> ksni::Category {
@@ -74,6 +96,21 @@ impl ksni::Tray for Tray {
     }
 }
 
+fn summary(unread: usize) -> String {
+    if unread == 0 {
+        String::new()
+    } else {
+        fl!("tray-unread", count = unread)
+    }
+}
+
+async fn set_status(message: String) {
+    let Ok(proxy) = ashpd::desktop::background::BackgroundProxy::new().await else {
+        return;
+    };
+    let _ = proxy.set_status(&message).await;
+}
+
 fn install_icon() -> String {
     let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else {
         return String::new();
@@ -103,6 +140,7 @@ pub fn subscription() -> Subscription<Event> {
                     } else {
                         install_icon()
                     },
+                    unread: 0,
                 };
                 let handle = tray
                     .disable_dbus_name(flatpak)
@@ -112,9 +150,28 @@ pub fn subscription() -> Subscription<Event> {
                 if let Err(error) = &handle {
                     eprintln!("Could not show the tray icon: {error}");
                 }
-                while let Some(event) = receiver.recv().await {
-                    if output.send(event).await.is_err() {
-                        break;
+                let mut unread = unread::subscribe();
+                unread.mark_changed();
+                loop {
+                    tokio::select! {
+                        event = receiver.recv() => {
+                            let Some(event) = event else { break };
+                            if output.send(event).await.is_err() {
+                                break;
+                            }
+                        }
+                        changed = unread.changed() => {
+                            if changed.is_err() {
+                                break;
+                            }
+                            let count = *unread.borrow_and_update();
+                            if let Ok(handle) = &handle {
+                                handle.update(|tray| tray.unread = count).await;
+                            }
+                            if flatpak {
+                                set_status(summary(count)).await;
+                            }
+                        }
                     }
                 }
                 drop(handle);
