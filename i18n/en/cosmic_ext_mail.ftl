@@ -142,6 +142,7 @@ mail-status-no-accounts = No mail accounts
 mail-status-sync-failed = Some mail could not be synced
 mail-status-inbox-failed = Could not check the Inbox
 start-at-login = Start at login
+quit-on-close = Quit when the window is closed
 start-at-login-denied = Starting at login was not allowed.
 start-at-login-failed = Could not update the start at login setting.
 background-reason = Check for new mail while the window is closed.

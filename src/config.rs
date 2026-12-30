@@ -14,6 +14,7 @@ pub struct Config {
     pub fetch_sender_photos: bool,
     pub message_actions: MessageActions,
     pub start_at_login: bool,
+    pub quit_on_close: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

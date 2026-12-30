@@ -104,6 +104,7 @@ pub enum Message {
     SetMessageActions(usize),
     Tray(tray::Event),
     SetStartAtLogin(bool),
+    SetQuitOnClose(bool),
     StartAtLoginApplied(Result<(), String>),
     ConfigUpdated(Config),
 }
@@ -584,6 +585,9 @@ impl cosmic::Application for AppModel {
                     self.permanent_delete = None;
                     self.row_compose_request = None;
                     self.mailbox.cancel_sync();
+                    if self.config.quit_on_close {
+                        return cosmic::iced::exit();
+                    }
                     return Task::batch([self.request_background(), self.check_inbox()]);
                 }
             }
@@ -689,6 +693,17 @@ impl cosmic::Application for AppModel {
                 return Task::perform(background::apply(enabled), |result| {
                     Message::StartAtLoginApplied(result).into()
                 });
+            }
+            Message::SetQuitOnClose(enabled) => {
+                let Some(handler) = &self.config_handler else {
+                    return Task::none();
+                };
+                let mut config = self.config.clone();
+                let result = config.set_quit_on_close(handler, enabled);
+                self.config_error = result.is_err();
+                if !self.config_error {
+                    self.apply_config(config);
+                }
             }
             Message::StartAtLoginApplied(result) => {
                 if let Err(error) = result {
@@ -956,6 +971,15 @@ impl AppModel {
                     self.config_handler
                         .as_ref()
                         .map(|_| Message::SetStartAtLogin),
+                ),
+            ),
+        );
+        preferences = preferences.add(
+            widget::settings::item::builder(fl!("quit-on-close")).control(
+                widget::toggler(self.config.quit_on_close).on_toggle_maybe(
+                    self.config_handler
+                        .as_ref()
+                        .map(|_| Message::SetQuitOnClose),
                 ),
             ),
         );
